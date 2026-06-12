@@ -43,9 +43,18 @@ from unittest.mock import MagicMock, patch
 import pandas as pd
 import pytest
 
-from src.utils import (filter_by_date_range, get_currency_rates, get_end_of_month, get_greeting, get_start_of_month,
-                       get_stock_prices, get_top_transactions, get_user_settings, load_transactions,
-                       process_operations)
+from src.utils import (
+    filter_by_date_range,
+    get_currency_rates,
+    get_end_of_month,
+    get_greeting,
+    get_start_of_month,
+    get_stock_prices,
+    get_top_transactions,
+    get_user_settings,
+    load_transactions,
+    process_operations,
+)
 
 # --- Фикстуры ---
 

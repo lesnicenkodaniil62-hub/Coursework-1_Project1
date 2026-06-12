@@ -5,7 +5,15 @@ import sys
 # Гарантируем, что корень проекта добавлен в sys.path для корректного импорта папки src
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from src.views import cashback_analysis_view, main_page_jx, search_by_phone_view, search_transactions_view
+from src.views import (
+    cashback_analysis_view,
+    main_page_jx,
+    search_by_phone_view,
+    search_transactions_view,
+    spending_by_category_view,
+    spending_by_weekday_view,
+    spending_by_workday_view,
+)
 
 
 def pretty_print_json(json_str: str) -> None:
@@ -22,18 +30,20 @@ if __name__ == "__main__":
         print("\n" + "=" * 50)
         print("МЕНЮ АНАЛИТИКИ БАНКОВСКИХ ОПЕРАЦИЙ")
         print("=" * 50)
-        print("1.Главная страница (сводка за месяц)")
-        print("2.Поиск по категории или описанию")
-        print("3.Поиск транзакций по номерам телефонов")
-        print("4.Анализ кэшбэка за период")
-        print("0.Выход")
+        print("1. Главная страница (сводка за месяц)")
+        print("2. Поиск по категории или описанию")
+        print("3. Поиск транзакций по номерам телефонов")
+        print("4. Анализ кэшбэка за период")
+        print("5. Траты по категории за 3 месяца")
+        print("6. Средние траты по дням недели")
+        print("7. Средние траты: рабочий/выходной день")
+        print("0. Выход")
         print("=" * 50)
 
-        choice = input("Выберите действие (0-4): ").strip()
+        choice = input("Выберите действие (0-7): ").strip()
 
         if choice == "1":
             date_input = input("Введите дату (формат YYYY-MM-DD или YYYY-MM-DD HH:MM:SS): ").strip()
-            # Если введена только дата, добавляем время для корректной работы приветствия
             if len(date_input) == 10:
                 date_input += " 12:00:00"
             print("\nФормирование отчета...")
@@ -59,6 +69,28 @@ if __name__ == "__main__":
                 pretty_print_json(cashback_analysis_view(year, month))
             except ValueError:
                 print("Ошибка: Год и месяц должны быть целыми числами!")
+
+        elif choice == "5":
+            category = input("Введите название категории (например, Супермаркеты): ").strip()
+            date_input = input("Введите дату (формат YYYY-MM-DD или YYYY-MM-DD HH:MM:SS): ").strip()
+            if len(date_input) == 10:
+                date_input += " 12:00:00"
+            print(f"\nТраты по категории '{category}'...")
+            pretty_print_json(spending_by_category_view(category, date_input))
+
+        elif choice == "6":
+            date_input = input("Введите дату (формат YYYY-MM-DD или YYYY-MM-DD HH:MM:SS): ").strip()
+            if len(date_input) == 10:
+                date_input += " 12:00:00"
+            print("\nСредние траты по дням недели...")
+            pretty_print_json(spending_by_weekday_view(date_input))
+
+        elif choice == "7":
+            date_input = input("Введите дату (формат YYYY-MM-DD или YYYY-MM-DD HH:MM:SS): ").strip()
+            if len(date_input) == 10:
+                date_input += " 12:00:00"
+            print("\nСредние траты: рабочий/выходной...")
+            pretty_print_json(spending_by_workday_view(date_input))
 
         elif choice == "0":
             print("До свидания!")
