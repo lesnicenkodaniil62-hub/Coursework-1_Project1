@@ -1,9 +1,19 @@
 import json
+from typing import Any, Callable, Tuple
 from unittest.mock import MagicMock, patch
 
+import pandas as pd
 import pytest
 
-from src.views import main_page_jx, search_by_phone_view, search_transactions_view
+from src.views import (
+    cashback_analysis_view,
+    main_page_jx,
+    search_by_phone_view,
+    search_transactions_view,
+    spending_by_category_view,
+    spending_by_weekday_view,
+    spending_by_workday_view,
+)
 
 
 @patch("src.views.get_stock_prices")
@@ -53,7 +63,6 @@ def test_main_page_jx_success(
 )
 def test_main_page_jx_invalid_dates(invalid_date: str, expected_error: str) -> None:
     """Тестирование обработки некорректных дат в main_page_jx."""
-    # Моки не требуются, так как функция возвращает ошибку до вызова зависимостей
     result_json = main_page_jx(invalid_date)
     result = json.loads(result_json)
     assert result["error"] == expected_error
@@ -62,7 +71,7 @@ def test_main_page_jx_invalid_dates(invalid_date: str, expected_error: str) -> N
 @patch("src.views.simple_search")
 @patch("src.views.load_transactions")
 def test_search_transactions_view(mock_load_transactions: MagicMock, mock_simple_search: MagicMock) -> None:
-    """Тестирование view для простого поиска."""
+    """Тестирование простой поиск."""
     mock_load_transactions.return_value = [{"test": "data"}]
     mock_simple_search.return_value = '{"result": "ok"}'
 
@@ -75,7 +84,7 @@ def test_search_transactions_view(mock_load_transactions: MagicMock, mock_simple
 @patch("src.views.search_by_mobile_phone")
 @patch("src.views.load_transactions")
 def test_search_by_phone_view(mock_load_transactions: MagicMock, mock_search_by_mobile_phone: MagicMock) -> None:
-    """Тестирование view для поиска по мобильным номерам."""
+    """Тестирование поиск транзакций по мобильным номерам."""
     mock_load_transactions.return_value = [{"test": "data"}]
     mock_search_by_mobile_phone.return_value = '{"result": "ok"}'
 
@@ -83,3 +92,49 @@ def test_search_by_phone_view(mock_load_transactions: MagicMock, mock_search_by_
     assert result == '{"result": "ok"}'
     mock_load_transactions.assert_called_once_with("./data/operations.xlsx")
     mock_search_by_mobile_phone.assert_called_once_with([{"test": "data"}])
+
+
+@patch("src.views.get_cashback_analysis")
+@patch("src.views.load_transactions")
+def test_cashback_analysis_view(mock_load_transactions: MagicMock, mock_get_cashback_analysis: MagicMock) -> None:
+    """Тестирование анализа кэшбэка."""
+    mock_load_transactions.return_value = [{"test": "data"}]
+    mock_get_cashback_analysis.return_value = '{"Еда": 100.0}'
+
+    result = cashback_analysis_view(2021, 1)
+    assert result == '{"Еда": 100.0}'
+    mock_load_transactions.assert_called_once_with("./data/operations.xlsx")
+    mock_get_cashback_analysis.assert_called_once_with([{"test": "data"}], 2021, 1)
+
+
+@pytest.mark.parametrize(
+    "view_func, report_func_name, args",
+    [
+        (spending_by_category_view, "spending_by_category", ("Еда", "2021-01-01 12:00:00")),
+        (spending_by_weekday_view, "spending_by_weekday", ("2021-01-01 12:00:00",)),
+        (spending_by_workday_view, "spending_by_workday", (None,)),
+    ],
+)
+def test_spending_views(
+    view_func: Callable[..., str],
+    report_func_name: str,
+    args: Tuple[Any, ...],
+) -> None:
+    """Параметризованный тест для функций трат."""
+    with patch("src.views.load_transactions") as mock_load, patch(f"src.views.{report_func_name}") as mock_report:
+        mock_load.return_value = [{"test": "data"}]
+        # Возвращаем реальный DataFrame, чтобы метод .to_json() отработал корректно
+        mock_report.return_value = pd.DataFrame({"col1": ["val1"], "col2": [100.0]})
+
+        result = view_func(*args)
+        parsed = json.loads(result)
+        assert parsed == [{"col1": "val1", "col2": 100.0}]
+
+        mock_load.assert_called_once_with("./data/operations.xlsx")
+        mock_report.assert_called_once()
+
+        # Проверяем, что в отчет была передана корректная DataFrame и аргументы
+        call_args = mock_report.call_args[0]
+        assert isinstance(call_args[0], pd.DataFrame)
+        for i, arg in enumerate(args):
+            assert call_args[i + 1] == arg
